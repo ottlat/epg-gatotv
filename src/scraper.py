@@ -22,6 +22,39 @@ BASE_URL = "https://www.gatotv.com"
 GUIDE_URL = f"{BASE_URL}/guia_tv/completa"
 TZ_NAME = os.getenv("EPG_TIMEZONE", "America/Lima")
 TZ = ZoneInfo(TZ_NAME)
+# GatoTV mezcla señales regionales. Las fichas identificadas por país se
+# interpretan en la zona horaria de esa señal y luego se convierten a Perú.
+# Los canales sin país explícito se dejan en la referencia de Perú: no se
+# inventa un desfase para señales panregionales o ambiguas.
+COUNTRY_TIMEZONES = {
+    "chile": "America/Santiago",
+    "mexico": "America/Mexico_City",
+    "méxico": "America/Mexico_City",
+    "colombia": "America/Bogota",
+    "peru": "America/Lima",
+    "perú": "America/Lima",
+    "ecuador": "America/Guayaquil",
+    "panama": "America/Panama",
+    "panamá": "America/Panama",
+    "venezuela": "America/Caracas",
+    "bolivia": "America/La_Paz",
+    "argentina": "America/Argentina/Buenos_Aires",
+    "uruguay": "America/Montevideo",
+    "paraguay": "America/Asuncion",
+    "brasil": "America/Sao_Paulo",
+    "brazil": "America/Sao_Paulo",
+    "costa rica": "America/Costa_Rica",
+    "guatemala": "America/Guatemala",
+    "honduras": "America/Tegucigalpa",
+    "nicaragua": "America/Managua",
+    "el salvador": "America/El_Salvador",
+    "cuba": "America/Havana",
+    "puerto rico": "America/Puerto_Rico",
+    "republica dominicana": "America/Santo_Domingo",
+    "república dominicana": "America/Santo_Domingo",
+    "espana": "Europe/Madrid",
+    "españa": "Europe/Madrid",
+}
 OUT = Path("public")
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; GatoTV-EPG/1.0; +https://github.com/ottlat/epg-gatotv)",
@@ -40,14 +73,23 @@ def get_soup(url: str) -> BeautifulSoup:
     return BeautifulSoup(response.text, "html.parser")
 
 
-def parse_clock(value: str, day: date) -> datetime | None:
+def parse_clock(value: str, day: date, source_tz: ZoneInfo = TZ) -> datetime | None:
     match = re.fullmatch(r"(\d{1,2}):(\d{2})", clean(value))
     if not match:
         return None
     hour, minute = map(int, match.groups())
     if hour > 23 or minute > 59:
         return None
-    return datetime(day.year, day.month, day.day, hour, minute, tzinfo=TZ)
+    return datetime(day.year, day.month, day.day, hour, minute, tzinfo=source_tz)
+
+
+def timezone_for_channel(name: str) -> ZoneInfo:
+    """Devuelve la zona regional solo cuando el nombre identifica un país."""
+    normalized = clean(name).casefold()
+    for country in sorted(COUNTRY_TIMEZONES, key=len, reverse=True):
+        if re.search(rf"(?:^|[\\s(]){re.escape(country)}\\)?$", normalized):
+            return ZoneInfo(COUNTRY_TIMEZONES[country])
+    return TZ
 
 
 def get_guide_day(soup: BeautifulSoup) -> date:
@@ -82,7 +124,7 @@ def get_page_day(soup: BeautifulSoup) -> date | None:
     return date(int(match.group(3)), month, int(match.group(1)))
 
 
-def channel_programmes(url: str, day: date) -> tuple[list[tuple[datetime, datetime, str]], str | None]:
+def channel_programmes(url: str, day: date, source_tz: ZoneInfo = TZ) -> tuple[list[tuple[datetime, datetime, str]], str | None]:
     """Lee la programación del texto de la ficha, sin depender de tablas HTML."""
     try:
         soup = get_soup(url)
@@ -129,8 +171,8 @@ def channel_programmes(url: str, day: date) -> tuple[list[tuple[datetime, dateti
         stop_text = convert_clock(match.group("stop"), match.group("stop_ampm"))
         if not start_text or not stop_text:
             continue
-        start = parse_clock(start_text, day)
-        stop = parse_clock(stop_text, day)
+        start = parse_clock(start_text, day, source_tz)
+        stop = parse_clock(stop_text, day, source_tz)
         title = clean(match.group("title"))
         if not start or not stop or not title:
             continue
@@ -142,6 +184,9 @@ def channel_programmes(url: str, day: date) -> tuple[list[tuple[datetime, dateti
             stop += timedelta(days=1)
         if stop - start > timedelta(hours=12):
             continue
+        # XMLTV se publica siempre con offsets de la zona de Perú.
+        start = start.astimezone(TZ)
+        stop = stop.astimezone(TZ)
         found.append((start, stop, title))
 
     unique = []
@@ -200,7 +245,7 @@ def scrape() -> None:
         for name, base_url in channels:
             for day in days:
                 dated_url = f"{base_url}/{day.isoformat()}"
-                future = pool.submit(channel_programmes, dated_url, day)
+                future = pool.submit(channel_programmes, dated_url, day, timezone_for_channel(name))
                 futures[future] = (name, base_url, day)
 
         for future in as_completed(futures):
