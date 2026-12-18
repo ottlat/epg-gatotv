@@ -76,8 +76,8 @@ def channel_programmes(url: str, day: date) -> tuple[list[tuple[datetime, dateti
     # Al unir el texto visible conservamos el orden y detectamos cada pareja horaria.
     page_text = clean(soup.get_text(" ", strip=True))
     row_re = re.compile(
-        r"(?<!\\d)(\\d{1,2}:\\d{2})\\s+(\\d{1,2}:\\d{2})\\s+(.*?)"
-        r"(?=(?<!\\d)\\d{1,2}:\\d{2}\\s+\\d{1,2}:\\d{2}\\s+|$)",
+        r"(?<!\d)(\d{1,2}:\d{2})\s+(\d{1,2}:\d{2})\s+(.*?)"
+        r"(?=(?<!\d)\d{1,2}:\d{2}\s+\d{1,2}:\d{2}\s+|$)",
         re.S,
     )
 
@@ -86,10 +86,9 @@ def channel_programmes(url: str, day: date) -> tuple[list[tuple[datetime, dateti
         start = parse_clock(match.group(1), day)
         stop = parse_clock(match.group(2), day)
         title = clean(match.group(3))
-        # Descarta encabezados, navegación y bloques sin nombre de programa.
         if not start or not stop or not title:
             continue
-        title = re.sub(r"^(?:Madrugada|Mañana|Tarde|Noche)\\s+", "", title, flags=re.I)
+        title = re.sub(r"^(?:Madrugada|Mañana|Tarde|Noche)\s+", "", title, flags=re.I)
         title = clean(title)
         if not title or len(title) > 300:
             continue
