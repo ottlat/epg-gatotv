@@ -87,7 +87,7 @@ def timezone_for_channel(name: str) -> ZoneInfo:
     """Devuelve la zona regional solo cuando el nombre identifica un país."""
     normalized = clean(name).casefold()
     for country in sorted(COUNTRY_TIMEZONES, key=len, reverse=True):
-        if re.search(rf"(?:^|[\\s(]){re.escape(country)}\\)?$", normalized):
+        if re.search(rf"(?:^|[\s(]){re.escape(country)}\)?$", normalized):
             return ZoneInfo(COUNTRY_TIMEZONES[country])
     return TZ
 
