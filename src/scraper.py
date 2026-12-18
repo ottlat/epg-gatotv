@@ -75,16 +75,33 @@ def channel_programmes(url: str, day: date) -> tuple[list[tuple[datetime, dateti
     # GatoTV presenta las filas como bloques de texto, no como elementos <tr>.
     # Al unir el texto visible conservamos el orden y detectamos cada pareja horaria.
     page_text = clean(soup.get_text(" ", strip=True))
+    # La página entrega horas en formato de 12 horas: "12:00 AM 1:00 AM".
+    # Convertimos cada marca horaria a 24 horas antes de formar los programas.
+    clock = r"(\d{1,2}:\d{2})\s*(AM|PM)"
     row_re = re.compile(
-        r"(?<!\d)(\d{1,2}:\d{2})\s+(\d{1,2}:\d{2})\s+(.*?)"
-        r"(?=(?<!\d)\d{1,2}:\d{2}\s+\d{1,2}:\d{2}\s+|$)",
-        re.S,
+        rf"({clock})\s+({clock})\s+(.*?)"
+        rf"(?={clock}\s+{clock}\s+|$)",
+        re.I | re.S,
     )
+
+    def convert_clock(value: str, meridiem: str) -> str | None:
+        match = re.fullmatch(r"(\d{1,2}):(\d{2})", value)
+        if not match:
+            return None
+        hour, minute = map(int, match.groups())
+        if hour < 1 or hour > 12 or minute > 59:
+            return None
+        hour = hour % 12 + (12 if meridiem.upper() == "PM" else 0)
+        return f"{hour:02d}:{minute:02d}"
 
     found: list[tuple[datetime, datetime, str]] = []
     for match in row_re.finditer(page_text):
-        start = parse_clock(match.group(1), day)
-        stop = parse_clock(match.group(2), day)
+        start_text = convert_clock(match.group(2), match.group(3))
+        stop_text = convert_clock(match.group(5), match.group(6))
+        if not start_text or not stop_text:
+            continue
+        start = parse_clock(start_text, day)
+        stop = parse_clock(stop_text, day)
         title = clean(match.group(3))
         if not start or not stop or not title:
             continue
