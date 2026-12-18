@@ -27,11 +27,11 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; GatoTV-EPG/1.0; +https://github.com/ottlat/epg-gatotv)",
     "Accept-Language": "es-PE,es;q=0.9,en;q=0.8",
 }
-CLOCK_RE = re.compile(r"^\\s*(\\d{1,2}:\\d{2})\\s+(\\d{1,2}:\\d{2})\\s+(.+?)\\s*$")
+CLOCK_RE = re.compile(r"^\s*(\d{1,2}:\d{2})\s+(\d{1,2}:\d{2})\s+(.+?)\s*$")
 
 
 def clean(value: str) -> str:
-    return re.sub(r"\\s+", " ", html.unescape(value or "")).strip()
+    return re.sub(r"\s+", " ", html.unescape(value or "")).strip()
 
 
 def get_soup(url: str) -> BeautifulSoup:
@@ -41,7 +41,7 @@ def get_soup(url: str) -> BeautifulSoup:
 
 
 def parse_clock(value: str, day: date) -> datetime | None:
-    match = re.fullmatch(r"(\\d{1,2}):(\\d{2})", clean(value))
+    match = re.fullmatch(r"(\d{1,2}):(\d{2})", clean(value))
     if not match:
         return None
     hour, minute = map(int, match.groups())
@@ -59,7 +59,7 @@ def get_guide_day(soup: BeautifulSoup) -> date:
             "junio": 6, "julio": 7, "agosto": 8, "septiembre": 9,
             "octubre": 10, "noviembre": 11, "diciembre": 12,
         }
-        match = re.search(r"(\\d{1,2}) de ([a-záéíóú]+) de (\\d{4})", text, re.I)
+        match = re.search(r"(\d{1,2}) de ([a-záéíóú]+) de (\d{4})", text, re.I)
         if match and months.get(match.group(2).lower()):
             return date(int(match.group(3)), months[match.group(2).lower()], int(match.group(1)))
     return datetime.now(TZ).date()
