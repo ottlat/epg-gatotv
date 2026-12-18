@@ -3,7 +3,7 @@ name: Actualizar EPG GatoTV
 on:
   schedule:
     # Cada 6 horas: 00:17, 06:17, 12:17 y 18:17 UTC
-    - cron: "17 */6 * * *"
+    - cron: "17 5,11,17,23 * * *"
   workflow_dispatch:
 
 permissions:
