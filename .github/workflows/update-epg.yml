@@ -1,1 +1,61 @@
+name: Actualizar EPG GatoTV
 
+on:
+  schedule:
+    # Cada 6 horas: 00:17, 06:17, 12:17 y 18:17 UTC
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: actualizar-epg
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Generar XMLTV
+        env:
+          EPG_TIMEZONE: America/Lima
+        run: python src/scraper.py
+
+      - name: Guardar XML en el repositorio
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/epg.xml public/epg.xml.gz
+          if ! git diff --cached --quiet; then
+            git commit -m "Actualizar EPG GatoTV"
+            git push
+          else
+            echo "La EPG no tuvo cambios."
+          fi
+
+      - name: Configurar GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Subir artefacto de Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+      - name: Publicar GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
