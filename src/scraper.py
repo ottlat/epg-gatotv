@@ -77,32 +77,40 @@ def channel_programmes(url: str, day: date) -> tuple[list[tuple[datetime, dateti
     page_text = clean(soup.get_text(" ", strip=True))
     # La página entrega horas en formato de 12 horas: "12:00 AM 1:00 AM".
     # Convertimos cada marca horaria a 24 horas antes de formar los programas.
-    clock = r"(\d{1,2}:\d{2})\s*(AM|PM)"
+    clock = r"\d{1,2}:\d{2}"
+    ampm = r"(?:\s*(AM|PM))?"
     row_re = re.compile(
-        rf"({clock})\s+({clock})\s+(.*?)"
-        rf"(?={clock}\s+{clock}\s+|$)",
+        rf"(?P<start>{clock})(?P<start_ampm>{ampm})\s+"
+        rf"(?P<stop>{clock})(?P<stop_ampm>{ampm})\s+"
+        rf"(?P<title>.*?)"
+        rf"(?=(?:{clock}{ampm})\s+(?:{clock}{ampm})\s+|$)",
         re.I | re.S,
     )
 
-    def convert_clock(value: str, meridiem: str) -> str | None:
+    def convert_clock(value: str, meridiem: str | None) -> str | None:
         match = re.fullmatch(r"(\d{1,2}):(\d{2})", value)
         if not match:
             return None
         hour, minute = map(int, match.groups())
-        if hour < 1 or hour > 12 or minute > 59:
+        if minute > 59:
             return None
-        hour = hour % 12 + (12 if meridiem.upper() == "PM" else 0)
+        if meridiem:
+            if hour < 1 or hour > 12:
+                return None
+            hour = hour % 12 + (12 if meridiem.upper() == "PM" else 0)
+        elif hour > 23:
+            return None
         return f"{hour:02d}:{minute:02d}"
 
     found: list[tuple[datetime, datetime, str]] = []
     for match in row_re.finditer(page_text):
-        start_text = convert_clock(match.group(2), match.group(3))
-        stop_text = convert_clock(match.group(5), match.group(6))
+        start_text = convert_clock(match.group("start"), match.group("start_ampm"))
+        stop_text = convert_clock(match.group("stop"), match.group("stop_ampm"))
         if not start_text or not stop_text:
             continue
         start = parse_clock(start_text, day)
         stop = parse_clock(stop_text, day)
-        title = clean(match.group(3))
+        title = clean(match.group("title"))
         if not start or not stop or not title:
             continue
         title = re.sub(r"^(?:Madrugada|Mañana|Tarde|Noche)\s+", "", title, flags=re.I)
