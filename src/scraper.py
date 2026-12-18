@@ -105,6 +105,9 @@ def channel_programmes(url: str, day: date) -> tuple[list[tuple[datetime, dateti
         if key not in seen:
             seen.add(key)
             unique.append(item)
+    if not unique:
+        sample = page_text[:700]
+        return [], f"SIN HORARIOS {url} | texto recibido ({len(page_text)} caracteres): {sample}"
     return unique, None
 
 
@@ -190,6 +193,9 @@ def scrape() -> None:
 
     # Umbrales para impedir que un cambio del sitio publique una guía casi vacía.
     if channel_count < 10 or programme_count < 30:
+        print(f"Diagnóstico: {len(errors)} fichas con error o sin horarios.", file=sys.stderr)
+        for detail in errors[:8]:
+            print(f"DIAGNÓSTICO: {detail}", file=sys.stderr)
         raise RuntimeError(
             f"Extracción insuficiente: {channel_count} canales y {programme_count} programas. "
             "No se reemplazarán los archivos publicados."
