@@ -65,12 +65,33 @@ def get_guide_day(soup: BeautifulSoup) -> date:
     return datetime.now(TZ).date()
 
 
+def get_page_day(soup: BeautifulSoup) -> date | None:
+    """Detecta la fecha mostrada en una ficha de canal."""
+    months = {
+        "enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5,
+        "junio": 6, "julio": 7, "agosto": 8, "septiembre": 9,
+        "octubre": 10, "noviembre": 11, "diciembre": 12,
+    }
+    page_text = clean(soup.get_text(" ", strip=True))
+    match = re.search(r"(?:lunes|martes|miércoles|miercoles|jueves|viernes|sábado|sabado|domingo)?\\s*(\\d{1,2}) de ([a-záéíóú]+) de (\\d{4})", page_text, re.I)
+    if not match:
+        return None
+    month = months.get(match.group(2).lower())
+    if not month:
+        return None
+    return date(int(match.group(3)), month, int(match.group(1)))
+
+
 def channel_programmes(url: str, day: date) -> tuple[list[tuple[datetime, datetime, str]], str | None]:
     """Lee la programación del texto de la ficha, sin depender de tablas HTML."""
     try:
         soup = get_soup(url)
     except requests.RequestException as exc:
         return [], f"{url}: {exc}"
+
+    actual_day = get_page_day(soup)
+    if actual_day and actual_day != day:
+        return [], f"FECHA INCORRECTA {url}: se esperaba {day}, la página muestra {actual_day}"
 
     # GatoTV presenta las filas como bloques de texto, no como elementos <tr>.
     # Al unir el texto visible conservamos el orden y detectamos cada pareja horaria.
@@ -146,6 +167,7 @@ def atomic_write(path: Path, data: bytes) -> None:
 def scrape() -> None:
     guide = get_soup(GUIDE_URL)
     guide_day = get_guide_day(guide)
+    days = [guide_day + timedelta(days=offset) for offset in range(3)]
 
     channels = []
     seen_urls = set()
@@ -154,8 +176,11 @@ def scrape() -> None:
         if not href:
             continue
         url = urljoin(BASE_URL, href).split("#", 1)[0]
+        # La guía completa puede enlazar a una ficha con fecha. La normalizamos
+        # para consultar expresamente cada uno de los tres días.
+        url = re.sub(r"/\\d{4}-\\d{2}-\\d{2}/?$", "", url).rstrip("/")
         name = clean(link.get("title") or link.get_text(" ", strip=True))
-        if not name or url in seen_urls:
+        if not name or not url or url in seen_urls:
             continue
         seen_urls.add(url)
         channels.append((name, url))
@@ -163,7 +188,55 @@ def scrape() -> None:
     if not channels:
         raise RuntimeError("No se encontraron enlaces de canales en la guía completa de GatoTV.")
 
-    print(f"Canales encontrados: {len(channels)}. Consultando fichas de programación para {guide_day}...")
+    print(
+        f"Canales encontrados: {len(channels)}. "
+        f"Consultando {len(days)} días: {', '.join(str(day) for day in days)}..."
+    )
+
+    results: dict[tuple[str, str], dict[date, list[tuple[datetime, datetime, str]]]] = {}
+    errors = []
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        futures = {}
+        for name, base_url in channels:
+            for day in days:
+                dated_url = f"{base_url}/{day.isoformat()}"
+                future = pool.submit(channel_programmes, dated_url, day)
+                futures[future] = (name, base_url, day)
+
+        for future in as_completed(futures):
+            name, base_url, day = futures[future]
+            try:
+                programmes, error = future.result()
+            except Exception as exc:
+                programmes, error = [], f"{base_url}/{day.isoformat()}: {exc}"
+            results.setdefault((name, base_url), {})[day] = programmes
+            if error:
+                errors.append(error)
+
+    # Exigimos una cantidad razonable de datos para CADA día. Si GatoTV falla
+    # o aún no publica una fecha, no reemplazamos la EPG válida anterior.
+    daily_channels = {day: 0 for day in days}
+    daily_programmes = {day: 0 for day in days}
+    for (name, base_url), by_day in results.items():
+        for day in days:
+            count = len(by_day.get(day, []))
+            if count:
+                daily_channels[day] += 1
+                daily_programmes[day] += count
+
+    for day in days:
+        print(
+            f"Fecha {day}: {daily_channels[day]} canales, "
+            f"{daily_programmes[day]} programas."
+        )
+        if daily_channels[day] < 10 or daily_programmes[day] < 30:
+            print(f"Diagnóstico: {len(errors)} fichas con error o sin horarios.", file=sys.stderr)
+            for detail in errors[:12]:
+                print(f"DIAGNÓSTICO: {detail}", file=sys.stderr)
+            raise RuntimeError(
+                f"Extracción insuficiente para {day}: {daily_channels[day]} canales "
+                f"y {daily_programmes[day]} programas. No se reemplazarán los archivos publicados."
+            )
 
     root = etree.Element(
         "tv",
@@ -176,58 +249,48 @@ def scrape() -> None:
     used_ids = set()
     channel_count = 0
     programme_count = 0
-    errors = []
 
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        futures = {
-            pool.submit(channel_programmes, url, guide_day): (name, url)
-            for name, url in channels
-        }
-        for future in as_completed(futures):
-            name, url = futures[future]
-            try:
-                programmes, error = future.result()
-            except Exception as exc:
-                programmes, error = [], f"{url}: {exc}"
-            if error:
-                errors.append(error)
-            if not programmes:
-                continue
+    # Escribimos en orden estable de canal y fecha, no en orden de descarga.
+    for name, base_url in channels:
+        by_day = results.get((name, base_url), {})
+        all_programmes = [
+            programme
+            for day in days
+            for programme in by_day.get(day, [])
+        ]
+        if not all_programmes:
+            continue
 
-            base_id = re.sub(r"[^a-z0-9]+", ".", name.casefold()).strip(".") or "canal"
-            channel_id = base_id
-            suffix = 2
-            while channel_id in used_ids:
-                channel_id = f"{base_id}.{suffix}"
-                suffix += 1
-            used_ids.add(channel_id)
+        base_id = re.sub(r"[^a-z0-9]+", ".", name.casefold()).strip(".") or "canal"
+        channel_id = base_id
+        suffix = 2
+        while channel_id in used_ids:
+            channel_id = f"{base_id}.{suffix}"
+            suffix += 1
+        used_ids.add(channel_id)
 
-            channel = etree.SubElement(root, "channel", id=channel_id)
-            etree.SubElement(channel, "display-name").text = name
-            for start, stop, title in programmes:
-                programme = etree.SubElement(
-                    root,
-                    "programme",
-                    start=start.strftime("%Y%m%d%H%M%S %z"),
-                    stop=stop.strftime("%Y%m%d%H%M%S %z"),
-                    channel=channel_id,
-                )
-                etree.SubElement(programme, "title", lang="es").text = title
-                programme_count += 1
-            channel_count += 1
+        channel = etree.SubElement(root, "channel", id=channel_id)
+        etree.SubElement(channel, "display-name").text = name
+        for start, stop, title in all_programmes:
+            programme = etree.SubElement(
+                root,
+                "programme",
+                start=start.strftime("%Y%m%d%H%M%S %z"),
+                stop=stop.strftime("%Y%m%d%H%M%S %z"),
+                channel=channel_id,
+            )
+            etree.SubElement(programme, "title", lang="es").text = title
+            programme_count += 1
+        channel_count += 1
 
-    # Umbrales para impedir que un cambio del sitio publique una guía casi vacía.
-    if channel_count < 10 or programme_count < 30:
-        print(f"Diagnóstico: {len(errors)} fichas con error o sin horarios.", file=sys.stderr)
-        for detail in errors[:8]:
-            print(f"DIAGNÓSTICO: {detail}", file=sys.stderr)
+    if channel_count < 10 or programme_count < 90:
         raise RuntimeError(
             f"Extracción insuficiente: {channel_count} canales y {programme_count} programas. "
             "No se reemplazarán los archivos publicados."
         )
 
     xml_bytes = etree.tostring(root, xml_declaration=True, encoding="UTF-8", pretty_print=True)
-    etree.fromstring(xml_bytes)  # Validación XML antes de publicar.
+    etree.fromstring(xml_bytes)
     OUT.mkdir(parents=True, exist_ok=True)
     atomic_write(OUT / "epg.xml", xml_bytes)
 
@@ -239,7 +302,8 @@ def scrape() -> None:
 
     print(
         f"EPG creada correctamente: {channel_count} canales, "
-        f"{programme_count} programas, fecha {guide_day}, zona {TZ_NAME}."
+        f"{programme_count} programas, {len(days)} días "
+        f"({days[0]} a {days[-1]}), zona {TZ_NAME}."
     )
     if errors:
         print(f"Aviso: {len(errors)} fichas de canal no pudieron consultarse.")
