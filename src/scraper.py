@@ -66,27 +66,32 @@ def get_guide_day(soup: BeautifulSoup) -> date:
 
 
 def channel_programmes(url: str, day: date) -> tuple[list[tuple[datetime, datetime, str]], str | None]:
-    """Lee la tabla real: Hora Inicio | Hora Fin | Programa."""
+    """Lee la programación del texto de la ficha, sin depender de tablas HTML."""
     try:
-        soup = get_soup(url)  # La ficha actual usa /canal/slug; no se añade una fecha a la URL.
+        soup = get_soup(url)
     except requests.RequestException as exc:
         return [], f"{url}: {exc}"
 
-    found: list[tuple[datetime, datetime, str]] = []
-    for row in soup.find_all("tr"):
-        cells = [clean(cell.get_text(" ", strip=True)) for cell in row.find_all(["td", "th"], recursive=False)]
-        candidate = " ".join(part for part in cells if part)
-        match = CLOCK_RE.match(candidate)
-        if not match:
-            # Respaldo para tablas donde el HTML anida las celdas.
-            match = CLOCK_RE.match(clean(row.get_text(" ", strip=True)))
-        if not match:
-            continue
+    # GatoTV presenta las filas como bloques de texto, no como elementos <tr>.
+    # Al unir el texto visible conservamos el orden y detectamos cada pareja horaria.
+    page_text = clean(soup.get_text(" ", strip=True))
+    row_re = re.compile(
+        r"(?<!\\d)(\\d{1,2}:\\d{2})\\s+(\\d{1,2}:\\d{2})\\s+(.*?)"
+        r"(?=(?<!\\d)\\d{1,2}:\\d{2}\\s+\\d{1,2}:\\d{2}\\s+|$)",
+        re.S,
+    )
 
+    found: list[tuple[datetime, datetime, str]] = []
+    for match in row_re.finditer(page_text):
         start = parse_clock(match.group(1), day)
         stop = parse_clock(match.group(2), day)
         title = clean(match.group(3))
+        # Descarta encabezados, navegación y bloques sin nombre de programa.
         if not start or not stop or not title:
+            continue
+        title = re.sub(r"^(?:Madrugada|Mañana|Tarde|Noche)\\s+", "", title, flags=re.I)
+        title = clean(title)
+        if not title or len(title) > 300:
             continue
         if stop <= start:
             stop += timedelta(days=1)
@@ -94,7 +99,6 @@ def channel_programmes(url: str, day: date) -> tuple[list[tuple[datetime, dateti
             continue
         found.append((start, stop, title))
 
-    # Elimina filas repetidas sin alterar el orden de la parrilla.
     unique = []
     seen = set()
     for item in found:
