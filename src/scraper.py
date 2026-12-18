@@ -73,7 +73,7 @@ def get_page_day(soup: BeautifulSoup) -> date | None:
         "octubre": 10, "noviembre": 11, "diciembre": 12,
     }
     page_text = clean(soup.get_text(" ", strip=True))
-    match = re.search(r"(?:lunes|martes|miércoles|miercoles|jueves|viernes|sábado|sabado|domingo)?\\s*(\\d{1,2}) de ([a-záéíóú]+) de (\\d{4})", page_text, re.I)
+    match = re.search(r"(?:lunes|martes|miércoles|miercoles|jueves|viernes|sábado|sabado|domingo)?\s*(\d{1,2}) de ([a-záéíóú]+) de (\d{4})", page_text, re.I)
     if not match:
         return None
     month = months.get(match.group(2).lower())
@@ -178,7 +178,7 @@ def scrape() -> None:
         url = urljoin(BASE_URL, href).split("#", 1)[0]
         # La guía completa puede enlazar a una ficha con fecha. La normalizamos
         # para consultar expresamente cada uno de los tres días.
-        url = re.sub(r"/\\d{4}-\\d{2}-\\d{2}/?$", "", url).rstrip("/")
+        url = re.sub(r"/\d{4}-\d{2}-\d{2}/?$", "", url).rstrip("/")
         name = clean(link.get("title") or link.get_text(" ", strip=True))
         if not name or not url or url in seen_urls:
             continue
