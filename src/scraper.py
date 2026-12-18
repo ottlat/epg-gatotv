@@ -78,12 +78,12 @@ def channel_programmes(url: str, day: date) -> tuple[list[tuple[datetime, dateti
     # La página entrega horas en formato de 12 horas: "12:00 AM 1:00 AM".
     # Convertimos cada marca horaria a 24 horas antes de formar los programas.
     clock = r"\d{1,2}:\d{2}"
-    ampm = r"(?:\s*(AM|PM))?"
+    ampm = r"(?:AM|PM)?"
     row_re = re.compile(
-        rf"(?P<start>{clock})(?P<start_ampm>{ampm})\s+"
-        rf"(?P<stop>{clock})(?P<stop_ampm>{ampm})\s+"
+        rf"(?P<start>{clock})\s*(?P<start_ampm>AM|PM)?\s+"
+        rf"(?P<stop>{clock})\s*(?P<stop_ampm>AM|PM)?\s+"
         rf"(?P<title>.*?)"
-        rf"(?=(?:{clock}{ampm})\s+(?:{clock}{ampm})\s+|$)",
+        rf"(?=(?:{clock}\s*{ampm})\s+(?:{clock}\s*{ampm})\s+|$)",
         re.I | re.S,
     )
 
