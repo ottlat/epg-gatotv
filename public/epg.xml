@@ -26337,60 +26337,6 @@
   <programme start="20261221230300 -0500" stop="20261221234800 -0500" channel="canal.calle.13">
     <title lang="es">Hudson &amp; Rex Temporada 6 | Episodio 12 Ladrador y mordedor</title>
   </programme>
-  <channel id="canal.capital.colombia">
-    <display-name>Canal Capital (Colombia)</display-name>
-  </channel>
-  <programme start="20261219000000 -0500" stop="20261219060000 -0500" channel="canal.capital.colombia">
-    <title lang="es">Fin de transmisión Mañana</title>
-  </programme>
-  <programme start="20261219060000 -0500" stop="20261219063000 -0500" channel="canal.capital.colombia">
-    <title lang="es">Cazador de cascadas</title>
-  </programme>
-  <programme start="20261219063000 -0500" stop="20261219070000 -0500" channel="canal.capital.colombia">
-    <title lang="es">Rodando caminos</title>
-  </programme>
-  <programme start="20261219070000 -0500" stop="20261219073000 -0500" channel="canal.capital.colombia">
-    <title lang="es">Audiencias Capital</title>
-  </programme>
-  <programme start="20261219073000 -0500" stop="20261219080000 -0500" channel="canal.capital.colombia">
-    <title lang="es">Relatos de Viaje</title>
-  </programme>
-  <programme start="20261219080000 -0500" stop="20261219083000 -0500" channel="canal.capital.colombia">
-    <title lang="es">Café con fe</title>
-  </programme>
-  <programme start="20261219083000 -0500" stop="20261219093000 -0500" channel="canal.capital.colombia">
-    <title lang="es">La Crítica del Millón</title>
-  </programme>
-  <programme start="20261219093000 -0500" stop="20261219100000 -0500" channel="canal.capital.colombia">
-    <title lang="es">Actualidad Cut</title>
-  </programme>
-  <programme start="20261219100000 -0500" stop="20261219120000 -0500" channel="canal.capital.colombia">
-    <title lang="es">Portal Eureka Tarde</title>
-  </programme>
-  <programme start="20261219120000 -0500" stop="20261219130000 -0500" channel="canal.capital.colombia">
-    <title lang="es">La vida en el aire</title>
-  </programme>
-  <programme start="20261219130000 -0500" stop="20261219140000 -0500" channel="canal.capital.colombia">
-    <title lang="es">La vida en el aire</title>
-  </programme>
-  <programme start="20261219140000 -0500" stop="20261219150000 -0500" channel="canal.capital.colombia">
-    <title lang="es">Pingüinos conociendo a la familia</title>
-  </programme>
-  <programme start="20261219150000 -0500" stop="20261219153000 -0500" channel="canal.capital.colombia">
-    <title lang="es">Influenser</title>
-  </programme>
-  <programme start="20261219153000 -0500" stop="20261219160000 -0500" channel="canal.capital.colombia">
-    <title lang="es">Más allá del tiempo</title>
-  </programme>
-  <programme start="20261219160000 -0500" stop="20261219163000 -0500" channel="canal.capital.colombia">
-    <title lang="es">Relatos de Viaje</title>
-  </programme>
-  <programme start="20261219163000 -0500" stop="20261219173000 -0500" channel="canal.capital.colombia">
-    <title lang="es">La Crítica del Millón</title>
-  </programme>
-  <programme start="20261219173000 -0500" stop="20261219183000 -0500" channel="canal.capital.colombia">
-    <title lang="es">La vida en el aire</title>
-  </programme>
   <channel id="canal.caracol.colombia">
     <display-name>Canal Caracol (Colombia)</display-name>
   </channel>
