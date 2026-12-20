@@ -11910,33 +11910,6 @@
   <programme start="20261222230000 -0500" stop="20261222233000 -0500" channel="canal.adn.noticias">
     <title lang="es">Noticias Republica MX</title>
   </programme>
-  <channel id="canal.adrenalina.sports.network">
-    <display-name>Canal Adrenalina Sports Network</display-name>
-  </channel>
-  <programme start="20261220210500 -0500" stop="20261221000500 -0500" channel="canal.adrenalina.sports.network">
-    <title lang="es">Corrida de Toros</title>
-  </programme>
-  <programme start="20261220000500 -0500" stop="20261220010000 -0500" channel="canal.adrenalina.sports.network">
-    <title lang="es">Beltran vs. Mendoza Repetición</title>
-  </programme>
-  <programme start="20261220010000 -0500" stop="20261220015000 -0500" channel="canal.adrenalina.sports.network">
-    <title lang="es">Beltran vs. Mendoza Repetición</title>
-  </programme>
-  <programme start="20261220015000 -0500" stop="20261220051000 -0500" channel="canal.adrenalina.sports.network">
-    <title lang="es">El Inframundo</title>
-  </programme>
-  <programme start="20261220051000 -0500" stop="20261220070000 -0500" channel="canal.adrenalina.sports.network">
-    <title lang="es">La guarida del Mostro Mañana</title>
-  </programme>
-  <programme start="20261220070000 -0500" stop="20261220100000 -0500" channel="canal.adrenalina.sports.network">
-    <title lang="es">Corrida de Toros</title>
-  </programme>
-  <programme start="20261220100000 -0500" stop="20261220113500 -0500" channel="canal.adrenalina.sports.network">
-    <title lang="es">Cloroformo</title>
-  </programme>
-  <programme start="20261220113500 -0500" stop="20261220131500 -0500" channel="canal.adrenalina.sports.network">
-    <title lang="es">Ruano vs. Beltrán Repetición Tarde</title>
-  </programme>
   <channel id="canal.adult.swim.m.xico">
     <display-name>Canal Adult Swim (México)</display-name>
   </channel>
